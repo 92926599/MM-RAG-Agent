@@ -1,6 +1,6 @@
 # MM-RAG-Agent：多模态检索增强生成 Agent
 
-> 基于 LangGraph 的多模态智能问答系统，支持文档问答、图像问答、图文混合问答。
+> 基于 LangChain 的多模态智能问答系统，支持文档问答、图像问答、图文混合问答。
 
 ## ✨ 功能特性
 
@@ -12,7 +12,7 @@
 ## 🛠️ 技术栈
 
 - **LLM**：DeepSeek（文本）、Qwen-VL（图像）
-- **Agent**：LangGraph
+- **Agent**：LangChain
 - **向量库**：Chroma
 - **Embedding**：BGE-small-zh
 - **前端**：Streamlit
