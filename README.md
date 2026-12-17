@@ -3,8 +3,6 @@
 > 基于 **LangChain 1.x** 的多模态检索增强生成（Multi-Modal RAG）Agent
 > 支持文档问答、图像问答、图文混合问答、长期记忆、MCP 工具与 Web 可视化管理。
 
----
-
 ## ✨ 功能特性
 
 - 📚 **文档问答**：上传 PDF / DOCX / TXT，基于本地知识库回答
@@ -30,8 +28,6 @@
 | 结构化存储 | SQLite |
 | MCP | FastMCP（stdio Server）+ LangChain 工具适配层 |
 | Web | Streamlit |
-
----
 
 ## 📁 项目结构
 
@@ -69,6 +65,7 @@ MM-RAG-Agent/
 cd F:\Python_object\MM-RAG-Agent
 pip install -r requirements.txt
 ```
+<<<<<<< HEAD
 
 ### 2. 配置环境变量
 
