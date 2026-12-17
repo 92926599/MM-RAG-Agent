@@ -11,6 +11,8 @@
 - 持久化：数据存到磁盘，重启不丢
 """
 import os
+import logging
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
 from typing import List, Optional
 from langchain_chroma import Chroma
 from langchain_core.documents import Document as LCDocument
@@ -18,6 +20,8 @@ try:
     from .embedding import get_embedding
 except ImportError:
     from embedding import get_embedding
+
+logger = logging.getLogger(__name__)
 
 
 # ============================
@@ -111,17 +115,157 @@ def similarity_search(
     
     返回：
         Document 列表，每个有 .page_content 和 .metadata
-    
+
     流程：
         query → 向量化 → 和库里所有向量算相似度 → 排序 → 取前 K 条
+
+    异常处理：
+        - Chroma 集合不存在 → 自动创建空集合，返回空列表
+        - 检索超时 → 降级为关键词兜底检索
+        - 任何异常 → 返回空列表（不让上层崩溃）
     """
     vector_store = get_vector_store(collection_name)
-    
-    docs = vector_store.similarity_search(
-        query=query,
-        k=k,
-    )
+
+    # ---------- 兜底 1：检索超时保护 ----------
+    pool = ThreadPoolExecutor(max_workers=1)
+    try:
+        future = pool.submit(
+            vector_store.similarity_search,
+            query=query,
+            k=k,
+        )
+        try:
+            docs = future.result(timeout=SEARCH_TIMEOUT)
+        except FuturesTimeoutError:
+            future.cancel()
+            pool.shutdown(wait=False, cancel_futures=True)
+            print(f"[WARN] 向量检索超时（>{SEARCH_TIMEOUT}s），降级处理")
+            return _fallback_keyword_search(query, k, collection_name)
+    except Exception as e:
+        pool.shutdown(wait=False, cancel_futures=True)
+        print(f"[ERROR] 向量检索失败：{type(e).__name__}: {e}")
+        return _fallback_keyword_search(query, k, collection_name)
+    else:
+        pool.shutdown(wait=False)
+
     return docs
+
+
+# 检索超时配置（秒）
+SEARCH_TIMEOUT = 10
+
+
+def list_documents(collection_name: str = "default") -> List[dict]:
+    """列出知识库中的全部文档分块（供管理面板展示）。
+
+    返回每个分块的：id / content / source / chunk / metadata。
+    """
+    try:
+        vector_store = get_vector_store(collection_name)
+        data = vector_store.get()
+    except Exception as e:
+        logger.exception("[vector_store] 列出文档失败")
+        return []
+
+    ids = data.get("ids") or []
+    documents = data.get("documents") or []
+    metadatas = data.get("metadatas") or []
+
+    results = []
+    for i, doc_id in enumerate(ids):
+        meta = metadatas[i] if i < len(metadatas) and metadatas[i] else {}
+        content = documents[i] if i < len(documents) else ""
+        results.append({
+            "id": doc_id,
+            "content": content,
+            "source": meta.get("source", "未知来源"),
+            "chunk": meta.get("chunk", 0),
+            "metadata": meta,
+        })
+    return results
+
+
+def get_vector_store_stats(collection_name: str = "default") -> dict:
+    """统计知识库：总分块数、来源文件数、各文件分块数。"""
+    docs = list_documents(collection_name)
+    by_source: dict[str, int] = {}
+    for d in docs:
+        source = d.get("source", "未知来源")
+        by_source[source] = by_source.get(source, 0) + 1
+    return {
+        "total_chunks": len(docs),
+        "total_files": len(by_source),
+        "by_source": by_source,
+    }
+
+
+def delete_document(doc_id: str, collection_name: str = "default") -> bool:
+    """按 Chroma ID 删除一个文档分块。"""
+    if not doc_id:
+        return False
+    try:
+        get_vector_store(collection_name).delete(ids=[doc_id])
+        logger.info("[vector_store] 已删除分块 %s", doc_id)
+        return True
+    except Exception as e:
+        logger.exception("[vector_store] 删除分块失败：%s", e)
+        return False
+
+
+def delete_documents_by_source(source: str, collection_name: str = "default") -> int:
+    """按来源文件名删除该文件的所有分块，返回删除数量。
+
+    删除前会先列出匹配 ID，避免误删。
+    """
+    if not source:
+        return 0
+    targets = [
+        d["id"] for d in list_documents(collection_name)
+        if d.get("source") == source
+    ]
+    if not targets:
+        return 0
+    try:
+        get_vector_store(collection_name).delete(ids=targets)
+        logger.info("[vector_store] 已删除来源 %s 的 %s 个分块", source, len(targets))
+        return len(targets)
+    except Exception as e:
+        logger.exception("[vector_store] 批量删除失败：%s", e)
+        return 0
+
+
+def _fallback_keyword_search(query: str, k: int, collection_name: str) -> List[LCDocument]:
+    """
+    降级方案：向量检索不可用时，用简单关键词匹配兜底
+
+    场景：Chroma 挂了 / 磁盘满 / 超时
+    效果不如向量检索，但能保证 Agent 有内容可用，不至于完全失败
+    """
+    try:
+        vector_store = get_vector_store(collection_name)
+        # Chroma 的 get() 方法可以拿到全部原始文本，做朴素关键词匹配
+        all_data = vector_store.get()
+        docs = all_data.get("documents", []) or []
+        metadatas = all_data.get("metadatas", []) or []
+
+        keywords = [w for w in query.split() if len(w) > 1]
+        if not keywords:
+            return []
+
+        scored = []
+        for i, text in enumerate(docs):
+            score = sum(1 for kw in keywords if kw in text)
+            if score > 0:
+                meta = metadatas[i] if i < len(metadatas) else {}
+                scored.append((score, LCDocument(
+                    page_content=text,
+                    metadata=meta or {},
+                )))
+
+        scored.sort(key=lambda x: -x[0])
+        return [d for _, d in scored[:k]]
+    except Exception:
+        return []
 
 
 # ============================

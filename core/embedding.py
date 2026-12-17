@@ -17,7 +17,7 @@ os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 # ============================
 # 模型名字（去 HuggingFace Hub 下载）
 MODEL_NAME = "BAAI/bge-small-zh-v1.5"
-# 向量维度（BGE-small-zh 固定 512，不可改）
+# 向量维度（BGE-small-zh 固定 512）
 EMBEDDING_DIM = 512
 # 模型下载到本地哪里（默认用户目录下）
 MODEL_CACHE_DIR = r"F:\Python_object\MM-RAG-Agent\.cache\huggingface"
@@ -25,7 +25,7 @@ MODEL_CACHE_DIR = r"F:\Python_object\MM-RAG-Agent\.cache\huggingface"
 DEVICE = "cpu"
 
 # ============================
-# 第 2 段：全局单例（进程内只加载一次）
+# 第 2 段：全局单例
 # ============================
 _embedding_instance = None
 

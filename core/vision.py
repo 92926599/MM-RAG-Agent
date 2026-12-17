@@ -3,25 +3,37 @@
 职责：
 - Qwen-VL 看图，生成图片描述
 - 支持本地图片路径
+- 视觉 Prompt 按任务拆分（describe / ocr / table / chart），定义在 core/prompts.py
 """
 import os
 import base64
+from typing import Optional
 from openai import OpenAI
 from dotenv import load_dotenv
 
+try:
+    from .prompts import get_vision_prompt, resolve_vision_task
+except ImportError:
+    from prompts import get_vision_prompt, resolve_vision_task
+
 load_dotenv()
 
-def get_image_description(image_path, prompt="请详细描述这张图片的内容"):
+def get_image_description(image_path, prompt: Optional[str] = None, task: Optional[str] = None, user_text: Optional[str] = None):
     """
     用 Qwen-VL 分析图片，返回描述
 
     参数：
         image_path: 图片路径，比如 "C:\\Users\\XC\\photo.jpg"
-        prompt: 给模型的提问（默认让模型自由描述）
+        prompt: 自定义提示词（显式传入时优先，不传则按任务自动选择）
+        task: 任务类型 describe|ocr|table|chart（显式指定时优先于关键词识别）
+        user_text: 用户原话，用于自动识别任务（如"提取文字"->ocr、"表格"->table）
 
     返回：
         图片的描述文字
     """
+    if prompt is None:
+        # 按任务类型选 Prompt：显式 task > 用户原话关键词 > 默认 describe
+        prompt = get_vision_prompt(task=task, user_text=user_text)
     if not os.path.exists(image_path):
         raise FileNotFoundError(f"找不到图片：{image_path}")
 
