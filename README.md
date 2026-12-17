@@ -128,5 +128,3 @@ python mcp_server.py
 - `get_weather`：天气查询（只读）
 
 ---
-
-> 注意：`.env`、`data/`、`.cache/` 不会上传；请不要把真实 API Key 提交到仓库。
