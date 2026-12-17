@@ -47,8 +47,6 @@ MM-RAG-Agent/
 │   ├── embedding.py       # BGE 向量化
 │   ├── llm.py             # 模型封装
 │   └── vision.py          # Qwen-VL 视觉理解
-├── .env.example           # 环境变量模板
-├── .gitignore             # 忽略本地数据、缓存和密钥
 └── requirements.txt       # 依赖清单
 ```
 
@@ -65,7 +63,7 @@ pip install -r requirements.txt
 
 ### 2. 配置环境变量
 
-复制 `.env.example` 为 `.env`，填入真实 Key：
+在项目根目录创建 `.env`，填入真实 Key：
 
 ```env
 DEEPSEEK_API_KEY=your_key
