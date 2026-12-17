@@ -47,12 +47,9 @@ MM-RAG-Agent/
 │   ├── embedding.py       # BGE 向量化
 │   ├── llm.py             # 模型封装
 │   └── vision.py          # Qwen-VL 视觉理解
-├── docs/
-│   ├── LEARN_MM_RAG_AGENT.md       # 完整学习文档
-│   └── AI_AGENT_INTERVIEW_QA.md    # Agent 面试问答
-├── data/                  # 本地数据，不上传
 ├── .env.example           # 环境变量模板
-└── requirements.txt
+├── .gitignore             # 忽略本地数据、缓存和密钥
+└── requirements.txt       # 依赖清单
 ```
 
 ---
@@ -65,7 +62,6 @@ MM-RAG-Agent/
 cd F:\Python_object\MM-RAG-Agent
 pip install -r requirements.txt
 ```
-<<<<<<< HEAD
 
 ### 2. 配置环境变量
 
@@ -132,15 +128,6 @@ python mcp_server.py
 - `get_user_profile`：查看长期记忆画像
 - `remember_fact` / `forget_fact`：写入 / 删除长期记忆
 - `get_weather`：天气查询（只读）
-
----
-
-## 📚 学习文档
-
-- [完整学习文档](docs/LEARN_MM_RAG_AGENT.md)
-- [AI Agent 面试问答](docs/AI_AGENT_INTERVIEW_QA.md)
-
-建议先看第 13 章记忆与可靠性设计，再看第 14 章 Prompt 工程与 MCP 实现。
 
 ---
 
